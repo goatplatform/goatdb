@@ -16,8 +16,12 @@ export async function buildSysAssetMap(): Promise<ReadonlyJSONObject> {
       },
     ],
     // platform: 'node' keeps node: builtins (worker_threads, crypto, fs)
-    // external so the bundles runtime-guarded Node branches stay intact.
+    // external so the bundle's runtime-guarded Node branches stay intact.
+    // format: 'iife' keeps the bundle free of top-level CommonJS globals, so
+    // the same bytes run as an ES module (Deno, browser) and as CJS (Node
+    // worker eval via data URL).
     platform: 'node',
+    format: 'iife',
     bundle: true,
     write: false,
     sourcemap: 'external',
