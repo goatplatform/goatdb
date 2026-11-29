@@ -382,7 +382,6 @@ Run the build command to create a self-contained executable:
 **Deno:**
 
 ```bash
-npm install
 deno task build
 ```
 
