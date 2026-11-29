@@ -184,7 +184,7 @@ function cssLoader(
 }
 
 function staticCssLoader(cssPath: string, contents: string): Plugin {
-  return cssLoader(cssPath, () => contents);
+  return cssLoader(cssPath, async () => contents);
 }
 
 async function requiredTextFile(filePath: string): Promise<string> {
