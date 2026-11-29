@@ -2,30 +2,35 @@ import * as path from '@std/path';
 import * as esbuild from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
 import { getRepositoryPath } from '../base/git-root.ts';
-import type { ReadonlyJSONObject } from '../base/interfaces.ts';
 import { type StaticAssets, staticAssetsToJS } from './codec.ts';
 
 /** Builds the system-assets map from current worker sources without writing. */
-export async function buildSysAssetMap(): Promise<ReadonlyJSONObject> {
-  const repoPath = await getRepositoryPath();
+export async function buildSysAssetMap(
+  repoPath?: string,
+): Promise<StaticAssets> {
+  const root = repoPath ?? await getRepositoryPath();
   const result = await esbuild.build({
     entryPoints: [
       {
-        in: path.join(repoPath, 'base', 'json-log', 'json-log-worker-entry.ts'),
+        in: path.join(root, 'base', 'json-log', 'json-log-worker-entry.ts'),
         out: 'json-log-worker',
       },
     ],
     // platform: 'node' keeps node: builtins (worker_threads, crypto, fs)
     // external so the bundle's runtime-guarded Node branches stay intact.
-    // format: 'iife' keeps the bundle free of top-level CommonJS globals, so
-    // the same bytes run as an ES module (Deno, browser) and as CJS (Node
-    // worker eval via data URL).
+    // format: 'iife' emits a plain script (no top-level imports/exports), so
+    // the same bytes run everywhere: Node evals them as a classic script
+    // (worker_threads { eval: true }), Deno/browser as an ES module.
+    // Explicit target pins emitted syntax; the repo root tsconfig.json targets
+    // ES2020 and would otherwise silently lower class fields were sources ever
+    // to gain fields with initializers.
+    target: 'es2022',
     platform: 'node',
     format: 'iife',
     bundle: true,
     write: false,
     sourcemap: 'external',
-    outdir: path.join(repoPath, 'system-assets'),
+    outdir: path.join(root, 'system-assets'),
     // minify: true,
     logOverride: {
       'empty-import-meta': 'silent',
@@ -41,6 +46,9 @@ export async function buildSysAssetMap(): Promise<ReadonlyJSONObject> {
         : 'text/javascript',
     };
   }
+  // Legacy key/file pair: the served URL uses a hyphen ('bloom-filter.wasm')
+  // while the on-disk file is underscore-separated ('bloom_filter.wasm');
+  // the hyphen is load-bearing (public asset URL) — do not align them.
   for (
     const [name, file, type] of [
       ['bloom_filter.js', 'bloom_filter.js', 'text/javascript'],
@@ -50,12 +58,12 @@ export async function buildSysAssetMap(): Promise<ReadonlyJSONObject> {
   ) {
     assets['/system-assets/' + name] = {
       data: await readFile(
-        path.join(repoPath, 'system-assets', file),
+        path.join(root, 'system-assets', file),
       ),
       contentType: type,
     };
   }
-  return staticAssetsToJS(assets);
+  return assets;
 }
 
 /** Rebuilds system-assets/assets.json from current worker sources. */
@@ -63,6 +71,6 @@ export async function buildSysAssets(): Promise<void> {
   const repoPath = await getRepositoryPath();
   await writeFile(
     path.join(repoPath, 'system-assets', 'assets.json'),
-    JSON.stringify(await buildSysAssetMap()),
+    JSON.stringify(staticAssetsToJS(await buildSysAssetMap(repoPath))),
   );
 }

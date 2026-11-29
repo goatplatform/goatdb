@@ -726,7 +726,7 @@ async function systemAssetsFreshnessTest(_ctx: TestSuite): Promise<void> {
     '../system-assets/build-sys-assets.ts'
   );
   const { version: esbuildVersion } = await import('esbuild');
-  const rebuilt = await buildSysAssetMap();
+  const rebuilt = staticAssetsToJS(await buildSysAssetMap());
   const committed = staticAssetsToJS(kStaticAssetsSystem);
 
   // Union over committed+rebuilt keys names drifted, added, or removed assets.
