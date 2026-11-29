@@ -21,7 +21,6 @@ import {
   staticAssetsToJS,
 } from '../system-assets/system-assets.ts';
 import type { StaticAssets } from '../system-assets/system-assets.ts';
-import { buildSysAssetMap } from '../system-assets/build-sys-assets.ts';
 import type { Plugin } from 'esbuild';
 import { AnyMap, originalPositionFor } from '@jridgewell/trace-mapping';
 import { assertEquals, assertExists, assertTrue } from './asserts.ts';
@@ -185,7 +184,7 @@ function cssLoader(
 }
 
 function staticCssLoader(cssPath: string, contents: string): Plugin {
-  return cssLoader(cssPath, async () => contents);
+  return cssLoader(cssPath, () => contents);
 }
 
 async function requiredTextFile(filePath: string): Promise<string> {
@@ -721,12 +720,22 @@ async function buildFailureTest(ctx: TestSuite): Promise<void> {
 }
 
 async function systemAssetsFreshnessTest(_ctx: TestSuite): Promise<void> {
-  // A mismatch means the committed worker bundle drifted from current sources.
-  assertEquals(
-    await buildSysAssetMap(),
-    staticAssetsToJS(kStaticAssetsSystem),
-    'system-assets/assets.json matches current bundled worker sources',
+  // Dynamic import keeps the esbuild runtime (and node:fs/promises) out of
+  // the Deno test process; only this Node-only check needs it.
+  const { buildSysAssetMap } = await import(
+    '../system-assets/build-sys-assets.ts'
   );
+  const rebuilt = await buildSysAssetMap();
+  const committed = staticAssetsToJS(kStaticAssetsSystem);
+
+  // Union over committed+rebuilt keys names drifted, added, or removed assets.
+  for (const key of Object.keys({ ...committed, ...rebuilt })) {
+    assertEquals(
+      rebuilt[key],
+      committed[key],
+      `${key} drifted from current worker sources; run \`deno task build\` and commit system-assets/assets.json`,
+    );
+  }
 }
 
 export default function setupCliBuildAssetsTests() {
