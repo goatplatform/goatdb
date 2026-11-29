@@ -82,6 +82,15 @@ export type EmailConfig = NodeMailerConfig & {
  *                      Used for metrics tracking and logging.
  */
 export interface EmailMessage extends nodemailer.SendMailOptions {
+  /** The email subject line. */
+  subject: string;
+  /** The plain-text body. */
+  text: string;
+  /** The HTML body. */
+  html: string;
+  /** The recipient address(es). */
+  to: string;
+  /** Optional type identifier for metrics tracking. */
   emailType?: EmailType;
 }
 
