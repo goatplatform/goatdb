@@ -28,7 +28,7 @@ deno task test:smoke
 # Build & Check
 deno check mod.ts                       # Type check
 deno fmt                                # Format
-deno task build                         # Rebuild system assets
+deno task build                         # Rebuild system assets (requires npm install)
 ```
 
 ## Architecture Overview
@@ -131,7 +131,7 @@ db.create('/data/repo/item', kMySchema, data);
 - Codec lives in `base/core-types/encoding/binary-commit.ts` — **bundled into
   the worker**
 - Source must be **ASCII-only** (no Unicode literals, em dashes, arrows, etc.)
-- **Always run `deno task build` after changing `binary-commit.ts`**
+- **Always run `deno task build` (after `npm install`) when changing `binary-commit.ts`**
 - **Zero-copy rule**: no `buf.subarray()` and no intermediate object allocations
   on encode/decode hot paths; use manual UTF-8 codec (no
   TextEncoder/TextDecoder) in `BinaryCommitWriter` and `decodeStr`, except: a

@@ -59,7 +59,7 @@ cd goatdb
 # Verify cross-platform functionality
 deno task test   # Tests across Deno, Node.js, and browsers
 deno task bench  # Performance validation
-deno task build  # Compile optimizations
+deno task build  # Rebuild system assets (requires npm install)
 
 # Documentation site
 deno task docs:install  # Install docs dependencies (first time)
