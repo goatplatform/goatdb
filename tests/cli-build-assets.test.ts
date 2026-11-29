@@ -725,6 +725,7 @@ async function systemAssetsFreshnessTest(_ctx: TestSuite): Promise<void> {
   const { buildSysAssetMap } = await import(
     '../system-assets/build-sys-assets.ts'
   );
+  const { version: esbuildVersion } = await import('esbuild');
   const rebuilt = await buildSysAssetMap();
   const committed = staticAssetsToJS(kStaticAssetsSystem);
 
@@ -733,7 +734,7 @@ async function systemAssetsFreshnessTest(_ctx: TestSuite): Promise<void> {
     assertEquals(
       rebuilt[key],
       committed[key],
-      `${key} drifted from current worker sources; run \`deno task build\` and commit system-assets/assets.json`,
+      `${key} drifted from current worker sources (esbuild ${esbuildVersion}); run \`deno task build\` and commit system-assets/assets.json`,
     );
   }
 }
