@@ -26,6 +26,13 @@ jobs:
         with:
           node-version: '24.x'
 
+      # Required for `deno task build` (shells to `npm run build:sys-assets`
+      # -> node rebuild.ts, which bare-imports esbuild) and for the Node-runtime
+      # freshness test that dynamically imports esbuild. No lockfile exists, so
+      # `npm install` (not `npm ci`).
+      - name: Install npm dependencies
+        run: npm install
+
       - name: Typecheck
         run: deno check mod.ts && deno check tests/cli-build-assets.test.ts
 
