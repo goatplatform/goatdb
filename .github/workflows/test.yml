@@ -26,10 +26,15 @@ jobs:
         with:
           node-version: '24.x'
 
-      - name: Install npm dependencies
-        run: npm install
+      - name: Typecheck
+        run: deno check mod.ts && deno check tests/cli-build-assets.test.ts
 
-      - shell: bash
+      # Byte-exact freshness gate for the committed worker bundle. The Node-only
+      # test (tests/cli-build-assets.test.ts, 'system-assets/assets.json is fresh')
+      # asserts the same invariant through a different lens (re-encoded JS-object
+      # equality); both owners are intentional and must agree.
+      - name: Verify system-assets freshness (canonical build)
+        shell: bash
         run: rm -f system-assets/assets.json; deno task build && if ! git diff --exit-code -- system-assets/assets.json >/dev/null; then echo "::error::system-assets/assets.json drifted; run 'deno task build' to regenerate"; exit 1; fi
 
       - name: Run Deno tests
