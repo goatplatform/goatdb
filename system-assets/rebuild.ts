@@ -14,5 +14,13 @@ if (esbuild.version !== expectedEsbuild) {
     `esbuild version mismatch: expected ${expectedEsbuild}, got ${esbuild.version} (run 'npm install')`,
   );
 }
+// deno.json pins the same esbuild version for the Deno-resolved copy; it is
+// not covered by the installed-copy guard above and could drift silently.
+const denoEsbuildPin = require('../deno.json').imports.esbuild;
+if (denoEsbuildPin !== `npm:esbuild@${expectedEsbuild}`) {
+  throw new Error(
+    `deno.json esbuild pin (${denoEsbuildPin}) diverges from package.json (${expectedEsbuild}); keep them in sync`,
+  );
+}
 
 await buildSysAssets();
