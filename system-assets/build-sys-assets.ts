@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getRepositoryPath } from '../base/git-root.ts';
 import type { ReadonlyJSONObject } from '../base/interfaces.ts';
-import { type StaticAssets, staticAssetsToJS } from './system-assets.ts';
+import { type StaticAssets, staticAssetsToJS } from './codec.ts';
 
 /** Builds the system-assets map from current worker sources without writing. */
 export async function buildSysAssetMap(): Promise<ReadonlyJSONObject> {
