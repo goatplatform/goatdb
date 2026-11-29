@@ -29,8 +29,8 @@ jobs:
       - name: Install npm dependencies
         run: npm install
 
-      - name: Verify system-assets freshness
-        run: npm run build:sys-assets && git diff --exit-code -- system-assets/assets.json
+      - shell: bash
+        run: rm -f system-assets/assets.json; deno task build && if ! git diff --exit-code -- system-assets/assets.json >/dev/null; then echo "::error::system-assets/assets.json drifted; run 'deno task build' to regenerate"; exit 1; fi
 
       - name: Run Deno tests
         run: deno task test --runtime=deno
