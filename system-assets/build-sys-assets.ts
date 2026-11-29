@@ -1,8 +1,6 @@
 import * as path from '@std/path';
 import * as esbuild from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { getRepositoryPath } from '../base/git-root.ts';
 import type { ReadonlyJSONObject } from '../base/interfaces.ts';
 import { type StaticAssets, staticAssetsToJS } from './codec.ts';
@@ -63,13 +61,4 @@ export async function buildSysAssets(): Promise<void> {
     path.join(repoPath, 'system-assets', 'assets.json'),
     JSON.stringify(await buildSysAssetMap()),
   );
-}
-
-// Entry guard that works in both Node (argv[1]) and Deno (import.meta.main).
-const isMain =
-  (import.meta as { main?: boolean }).main === true ||
-  (typeof process !== 'undefined' && process.argv[1] !== undefined &&
-    resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1]));
-if (isMain) {
-  await buildSysAssets();
 }

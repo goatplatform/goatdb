@@ -22,7 +22,7 @@
   },
   "scripts": {
     "build:npm": "tsup",
-    "build:sys-assets": "node system-assets/run-build-node.mjs"
+    "build:sys-assets": "node system-assets/rebuild.ts"
   },
   "dependencies": {
     "@goatdb/orderstamp": "npm:@jsr/goatdb__orderstamp@^1.1.1",
