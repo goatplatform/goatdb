@@ -22,10 +22,11 @@ export async function buildSysAssetMap(
     // format: 'iife' emits a plain script (no top-level imports/exports), so
     // the same bytes run everywhere: Node evals them as a classic script
     // (worker_threads { eval: true }), Deno/browser as an ES module.
-    // Explicit target pins emitted syntax; the repo root tsconfig.json targets
-    // ES2020 and would otherwise silently lower class fields were sources ever
-    // to gain fields with initializers.
+    // Class-field emission is governed by the discovered tsconfig, not the API
+    // target: the repo root tsconfig.json targets ES2020, which would silently
+    // lower class fields. tsconfigRaw pins ES2022 semantics so fields stay native.
     target: 'es2022',
+    tsconfigRaw: { compilerOptions: { target: 'ES2022' } },
     platform: 'node',
     format: 'iife',
     bundle: true,
