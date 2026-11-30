@@ -16,6 +16,7 @@ export async function buildSysAssetMap(
         out: 'json-log-worker',
       },
     ],
+    absWorkingDir: root,
     // platform: 'node' keeps node: builtins (worker_threads, crypto, fs)
     // external so the bundle's runtime-guarded Node branches stay intact.
     // format: 'iife' emits a plain script (no top-level imports/exports), so
