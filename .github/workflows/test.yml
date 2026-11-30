@@ -34,7 +34,7 @@ jobs:
         run: npm install
 
       - name: Typecheck
-        run: deno check mod.ts && deno check tests/cli-build-assets.test.ts
+        run: deno check mod.ts && deno check tests/cli-build-assets.test.ts && deno check system-assets/rebuild.ts
 
       # Byte-exact freshness gate for the committed worker bundle. The Node-only
       # test (tests/cli-build-assets.test.ts, 'system-assets/assets.json is fresh')
