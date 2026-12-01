@@ -26,23 +26,34 @@ jobs:
         with:
           node-version: '24.x'
 
-      # Required for the Node-runtime test suite (dynamically imports esbuild;
-      # e.g. the system-assets freshness test). The build itself is Deno-only
-      # (`deno task build` -> `deno run -A system-assets/rebuild.ts`). No
-      # lockfile exists, so `npm install` (not `npm ci`).
+      # `npm install` is required for the Node-runtime test suite (dynamically
+      # imports esbuild) and for `npm run build:sys-assets`. No lockfile exists,
+      # so `npm install` (not `npm ci`).
       - name: Install npm dependencies
         run: npm install
 
       - name: Typecheck
         run: deno check mod.ts && deno check tests/cli-build-assets.test.ts && deno check system-assets/rebuild.ts
 
-      # Byte-exact freshness gate for the committed worker bundle. The Node-only
-      # test (tests/cli-build-assets.test.ts, 'system-assets/assets.json is fresh')
+      # Byte-exact freshness gate for the committed worker bundle, run on both
+      # runtimes: the canonical Deno build (`deno task build`) and the Node
+      # launcher (`npm run build:sys-assets`). The Node-only test
+      # (tests/cli-build-assets.test.ts, 'system-assets/assets.json is fresh')
       # asserts the same invariant through a different lens (re-encoded JS-object
-      # equality); both owners are intentional and must agree.
+      # equality); all owners are intentional and must agree.
       - name: Verify system-assets freshness (canonical build)
         shell: bash
-        run: rm -f system-assets/assets.json; deno task build && if ! git diff --exit-code -- system-assets/assets.json >/dev/null; then echo "::error::system-assets/assets.json drifted; run 'deno task build' to regenerate"; exit 1; fi
+        run: |
+          rm -f system-assets/assets.json; deno task build
+          if ! git diff --exit-code -- system-assets/assets.json >/dev/null; then
+            echo "::error::system-assets/assets.json drifted under Deno build; run 'deno task build' to regenerate"
+            exit 1
+          fi
+          rm -f system-assets/assets.json; npm run build:sys-assets
+          if ! git diff --exit-code -- system-assets/assets.json >/dev/null; then
+            echo "::error::system-assets/assets.json drifted under Node launcher (npm run build:sys-assets)"
+            exit 1
+          fi
 
       - name: Run Deno tests
         run: deno task test --runtime=deno

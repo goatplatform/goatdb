@@ -50,7 +50,7 @@ export async function buildSysAssetMap(
   }
   // Legacy key/file pair: the served URL uses a hyphen ('bloom-filter.wasm')
   // while the on-disk file is underscore-separated ('bloom_filter.wasm');
-  // the hyphen is load-bearing (public asset URL) — do not align them.
+  // the hyphen is load-bearing (public asset URL) - do not align them.
   for (
     const [name, file, type] of [
       ['bloom_filter.js', 'bloom_filter.js', 'text/javascript'],
