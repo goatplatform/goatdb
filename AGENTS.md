@@ -9,6 +9,8 @@ Essential invariants and commands for AI agents working on GoatDB.
 - **Browser Tests**: Playwright/Chromium
 - **Package**: JSR @goatdb/goatdb
 
+**Deno was bought by CloudFlare and was put in maintanance mode. All new development must target node first with deno compatibility.**
+
 ## Logging
 
 GoatDB uses custom `logging/` infra. ALWAYS use it. NEVER direct console logs.
