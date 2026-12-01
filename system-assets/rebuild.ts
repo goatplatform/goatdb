@@ -1,5 +1,5 @@
 // Launcher: regenerates system-assets/assets.json from current worker sources.
-// Node-only: run `npm run build:sys-assets`.
+// Runs under both Deno (`deno task build`) and Node (`npm run build:sys-assets`).
 import { createRequire } from 'node:module';
 import * as esbuild from 'esbuild';
 import { buildSysAssets } from './build-sys-assets.ts';

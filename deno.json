@@ -40,7 +40,7 @@
     "./link": "./cli/link.ts"
   },
   "tasks": {
-    "build": "npm run build:sys-assets",
+    "build": "deno run -A system-assets/rebuild.ts",
     "test": "deno run -A tests/run.ts",
     "test:smoke": "deno run -A tests/run.ts --runtime=deno --suite=SecurityBoundaries",
     "bench": "deno run -A benchmarks/run.ts",
