@@ -1,5 +1,6 @@
 import { APP_ENTRY_POINT } from '../base/app-entry-point.ts';
 import { isBrowser, isDeno, isNode } from '../base/common.ts';
+import { getRuntime } from '../base/runtime/index.ts';
 import { readTextFile, writeTextFile } from '../base/json-log/file-impl.ts';
 import * as path from '../base/path.ts';
 import {
@@ -15,6 +16,10 @@ import {
   debugClientBundleSpec,
   debugConfigPaths,
 } from '../cli/debug-server.ts';
+import {
+  kStaticAssetsSystem,
+  staticAssetsToJS,
+} from '../system-assets/system-assets.ts';
 import type { StaticAssets } from '../system-assets/system-assets.ts';
 import type { Plugin } from 'esbuild';
 import { AnyMap, originalPositionFor } from '@jridgewell/trace-mapping';
@@ -714,6 +719,26 @@ async function buildFailureTest(ctx: TestSuite): Promise<void> {
   );
 }
 
+async function systemAssetsFreshnessTest(_ctx: TestSuite): Promise<void> {
+  // Dynamic import keeps the esbuild runtime (and node:fs/promises) out of
+  // the Deno test process; only this Node-only check needs it.
+  const { buildSysAssetMap } = await import(
+    '../system-assets/build-sys-assets.ts'
+  );
+  const { version: esbuildVersion } = await import('esbuild');
+  const rebuilt = staticAssetsToJS(await buildSysAssetMap());
+  const committed = staticAssetsToJS(kStaticAssetsSystem);
+
+  // Union over committed+rebuilt keys names drifted, added, or removed assets.
+  for (const key of Object.keys({ ...committed, ...rebuilt })) {
+    assertEquals(
+      rebuilt[key],
+      committed[key],
+      `${key} drifted from current worker sources (esbuild ${esbuildVersion}); run \`deno task build\` and commit system-assets/assets.json`,
+    );
+  }
+}
+
 export default function setupCliBuildAssetsTests() {
   TEST(
     kSuite,
@@ -803,4 +828,16 @@ export default function setupCliBuildAssetsTests() {
     'debug rebuild emits plugin CSS identical to production and rebuilds it',
     nodeTest(debugCssParityTest),
   );
+  // Registered only where it is supported: the check rebuilds worker sources
+  // with the Node toolchain, so it has no meaning under Deno or in a browser.
+  // Wrapping it in nodeTest() instead would silently tally a no-op "pass".
+  // Use getRuntime().id (canonical) rather than deprecated isNode() from
+  // base/common.ts.
+  if (getRuntime().id === 'node') {
+    TEST(
+      kSuite,
+      'system-assets/assets.json is fresh (rebuild matches committed worker bundle)',
+      systemAssetsFreshnessTest,
+    );
+  }
 }

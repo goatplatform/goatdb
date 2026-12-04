@@ -1,6 +1,6 @@
 import { CoroutineScheduler } from '../../base/coroutine.ts';
 import { kDayMs, kSecondMs, kWeekMs } from '../../base/date.ts';
-import { ReadonlyJSONObject } from '../../base/interfaces.ts';
+import type { ReadonlyJSONObject } from '../../base/interfaces.ts';
 import { SchemeNamespace } from '../../cfds/base/scheme-types.ts';
 import { ClientEventEntry } from '../../logging/client-events.ts';
 import { NormalizedLogEntry } from '../../logging/entry.ts';

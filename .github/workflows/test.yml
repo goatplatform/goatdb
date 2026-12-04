@@ -26,6 +26,38 @@ jobs:
         with:
           node-version: '24.x'
 
+      # `npm install` is required for the Node-runtime test suite (dynamically
+      # imports esbuild) and for `npm run build:sys-assets`. No lockfile exists,
+      # so `npm install` (not `npm ci`).
+      - name: Install npm dependencies
+        run: npm install
+
+
+      # Byte-exact freshness gate for the committed worker bundle, run on both
+      # runtimes: the canonical Deno build (`deno task build`) and the Node
+      # launcher (`npm run build:sys-assets`). The Node-only test
+      # (tests/cli-build-assets.test.ts, 'system-assets/assets.json is fresh')
+      # asserts the same invariant through a different lens (re-encoded JS-object
+      # equality); all owners are intentional and must agree.
+      - name: Verify system-assets freshness (canonical build)
+        shell: bash
+        run: |
+          git cat-file -e HEAD:system-assets/assets.json || {
+            echo "::error::system-assets/assets.json is not committed in this PR"
+            exit 1
+          }
+          git show HEAD:system-assets/assets.json > "$RUNNER_TEMP/assets-head.json"
+          rm -f system-assets/assets.json; deno task build
+          if ! cmp -s system-assets/assets.json "$RUNNER_TEMP/assets-head.json"; then
+            echo "::error::system-assets/assets.json drifted under Deno build; run 'deno task build' to regenerate"
+            exit 1
+          fi
+          rm -f system-assets/assets.json; npm run build:sys-assets
+          if ! cmp -s system-assets/assets.json "$RUNNER_TEMP/assets-head.json"; then
+            echo "::error::system-assets/assets.json drifted under Node launcher (npm run build:sys-assets)"
+            exit 1
+          fi
+
       - name: Run Deno tests
         run: deno task test --runtime=deno
         env:

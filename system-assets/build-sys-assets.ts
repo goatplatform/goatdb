@@ -1,36 +1,44 @@
 import * as path from '@std/path';
 import * as esbuild from 'esbuild';
-import { denoPlugin } from '@deno/esbuild-plugin';
+import { readFile, writeFile } from 'node:fs/promises';
 import { getRepositoryPath } from '../base/git-root.ts';
-import { normalizeBuildEntryPath } from '../build.ts';
-import { type StaticAssets, staticAssetsToJS } from './system-assets.ts';
+import { type StaticAssets, staticAssetsToJS } from './codec.ts';
 
-export async function buildSysAssets(): Promise<void> {
-  const repoPath = await getRepositoryPath();
-  const outputDir = path.join(repoPath, 'system-assets');
+/** Builds the system-assets map from current worker sources without writing. */
+export async function buildSysAssetMap(
+  repoPath?: string,
+): Promise<StaticAssets> {
+  const root = repoPath ?? await getRepositoryPath();
   const result = await esbuild.build({
     entryPoints: [
       {
-        in: normalizeBuildEntryPath(
-          path.join(repoPath, 'base', 'json-log', 'json-log-worker-entry.ts'),
-        ),
+        in: path.join(root, 'base', 'json-log', 'json-log-worker-entry.ts'),
         out: 'json-log-worker',
       },
     ],
-    // noTranspile: let esbuild transpile so the final bundle map is composed
-    // from file-relative sources instead of the loader's repo-relative maps.
-    plugins: [denoPlugin({ noTranspile: true })],
+    absWorkingDir: root,
+    // platform: 'node' keeps node: builtins (worker_threads, crypto, fs)
+    // external so the bundle's runtime-guarded Node branches stay intact.
+    // format: 'iife' emits a plain script (no top-level imports/exports), so
+    // the same bytes run everywhere: Node evals them as a classic script
+    // (worker_threads { eval: true }), Deno/browser as an ES module.
+    // Class-field emission is governed by the discovered tsconfig, not the API
+    // target: the repo root tsconfig.json targets ES2020, which would silently
+    // lower class fields. tsconfigRaw pins ES2022 semantics so fields stay native.
+    target: 'es2022',
+    tsconfigRaw: { compilerOptions: { target: 'ES2022' } },
+    platform: 'node',
+    format: 'iife',
     bundle: true,
     write: false,
     sourcemap: 'external',
-    outdir: outputDir,
+    outdir: path.join(root, 'system-assets'),
     // minify: true,
     logOverride: {
       'empty-import-meta': 'silent',
     },
   });
 
-  await Deno.mkdir(outputDir, { recursive: true });
   const assets: StaticAssets = {};
   for (const f of result.outputFiles) {
     assets['/system-assets/' + path.basename(f.path)] = {
@@ -40,28 +48,31 @@ export async function buildSysAssets(): Promise<void> {
         : 'text/javascript',
     };
   }
-  assets['/system-assets/bloom_filter.js'] = {
-    data: await Deno.readFile(
-      path.join(repoPath, 'system-assets', 'bloom_filter.js'),
-    ),
-    contentType: 'text/javascript',
-  };
-  assets['/system-assets/bloom-filter.wasm'] = {
-    data: await Deno.readFile(
-      path.join(repoPath, 'system-assets', 'bloom_filter.wasm'),
-    ),
-    contentType: 'application/wasm',
-  };
-  assets['/system-assets/bloom_filter.wasm.map'] = {
-    data: await Deno.readFile(
-      path.join(repoPath, 'system-assets', 'bloom_filter.wasm.map'),
-    ),
-    contentType: 'application/json',
-  };
-  await Deno.writeTextFile(
-    path.join(outputDir, 'assets.json'),
-    JSON.stringify(staticAssetsToJS(assets)),
-  );
+  // Legacy key/file pair: the served URL uses a hyphen ('bloom-filter.wasm')
+  // while the on-disk file is underscore-separated ('bloom_filter.wasm');
+  // the hyphen is load-bearing (public asset URL) - do not align them.
+  for (
+    const [name, file, type] of [
+      ['bloom_filter.js', 'bloom_filter.js', 'text/javascript'],
+      ['bloom-filter.wasm', 'bloom_filter.wasm', 'application/wasm'],
+      ['bloom_filter.wasm.map', 'bloom_filter.wasm.map', 'application/json'],
+    ] as const
+  ) {
+    assets['/system-assets/' + name] = {
+      data: await readFile(
+        path.join(root, 'system-assets', file),
+      ),
+      contentType: type,
+    };
+  }
+  return assets;
 }
 
-buildSysAssets();
+/** Rebuilds system-assets/assets.json from current worker sources. */
+export async function buildSysAssets(): Promise<void> {
+  const repoPath = await getRepositoryPath();
+  await writeFile(
+    path.join(repoPath, 'system-assets', 'assets.json'),
+    JSON.stringify(staticAssetsToJS(await buildSysAssetMap(repoPath))),
+  );
+}

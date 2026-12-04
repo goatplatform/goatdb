@@ -60,8 +60,7 @@ type NodeWorkerPostMessage = {
  * prefetching scan operations.
  *
  * The worker code is loaded from the system assets bundle. When making changes
- * to the worker code, run `deno run -A system-assets/build-system-assets.ts` to
- * rebuild the bundle.
+ * to the worker code, run `deno task build` to rebuild the bundle.
  *
  * @returns The Worker instance, either newly created or existing
  */

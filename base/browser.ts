@@ -1,5 +1,5 @@
 import { prettyJSON } from './common.ts';
-import { ReadonlyJSONObject } from './interfaces.ts';
+import type { ReadonlyJSONObject } from './interfaces.ts';
 
 export function downloadJSON(fileName: string, json: ReadonlyJSONObject): void {
   if (typeof Deno !== 'undefined') {

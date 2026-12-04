@@ -59,7 +59,9 @@ cd goatdb
 # Verify cross-platform functionality
 deno task test   # Tests across Deno, Node.js, and browsers
 deno task bench  # Performance validation
-deno task build  # Compile optimizations
+deno task build  # Rebuild system assets (Deno auto-resolves npm deps into
+                   # node_modules; `npm run build:sys-assets` then reuses them.
+                   # Run `npm install` first only on a pristine Node-only checkout)
 
 # Documentation site
 deno task docs:install  # Install docs dependencies (first time)
