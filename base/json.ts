@@ -1,4 +1,4 @@
-import { JSONValue, ReadonlyJSONObject } from './interfaces.ts';
+import type { JSONValue, ReadonlyJSONObject } from './interfaces.ts';
 
 function formatPair(k: string, v: JSONValue): string {
   return `${JSON.stringify(k)}:${

@@ -1,5 +1,5 @@
 import { uniqueId } from '../../base/common.ts';
-import { JSONObject } from '../../base/interfaces.ts';
+import type { JSONObject } from '../../base/interfaces.ts';
 import { Item } from '../../cfds/base/item.ts';
 import { Commit } from '../../repo/commit.ts';
 import { Repository } from '../../repo/repo.ts';
