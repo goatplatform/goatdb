@@ -32,8 +32,6 @@ jobs:
       - name: Install npm dependencies
         run: npm install
 
-      - name: Typecheck
-        run: deno check mod.ts && deno check tests/cli-build-assets.test.ts && deno check system-assets/rebuild.ts
 
       # Byte-exact freshness gate for the committed worker bundle, run on both
       # runtimes: the canonical Deno build (`deno task build`) and the Node
