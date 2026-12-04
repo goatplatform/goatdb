@@ -42,13 +42,18 @@ jobs:
       - name: Verify system-assets freshness (canonical build)
         shell: bash
         run: |
+          git cat-file -e HEAD:system-assets/assets.json || {
+            echo "::error::system-assets/assets.json is not committed in this PR"
+            exit 1
+          }
+          git show HEAD:system-assets/assets.json > "$RUNNER_TEMP/assets-head.json"
           rm -f system-assets/assets.json; deno task build
-          if ! git diff --exit-code -- system-assets/assets.json >/dev/null; then
+          if ! cmp -s system-assets/assets.json "$RUNNER_TEMP/assets-head.json"; then
             echo "::error::system-assets/assets.json drifted under Deno build; run 'deno task build' to regenerate"
             exit 1
           fi
           rm -f system-assets/assets.json; npm run build:sys-assets
-          if ! git diff --exit-code -- system-assets/assets.json >/dev/null; then
+          if ! cmp -s system-assets/assets.json "$RUNNER_TEMP/assets-head.json"; then
             echo "::error::system-assets/assets.json drifted under Node launcher (npm run build:sys-assets)"
             exit 1
           fi
