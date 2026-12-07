@@ -34,7 +34,7 @@ import type {
   ShardConfig,
   ShardHeader,
 } from '../repo/shard-format.ts';
-import { itemPathIsValid } from '../db/path.ts';
+import { assertItemPathComponentBounds } from './item-path.ts';
 
 const cfg = SERVER_SHARD_CONFIG;
 
@@ -471,14 +471,7 @@ export default function setup(): void {
 
   // 25. itemPathIsValid rejects >39 char components
   TEST('ShardFormat', 'itemPathIsValid rejects long components', () => {
-    assertEquals(
-      itemPathIsValid('/sys/' + 'a'.repeat(39) + '/item'),
-      true,
-    );
-    assertEquals(
-      itemPathIsValid('/sys/' + 'a'.repeat(40) + '/item'),
-      false,
-    );
+    assertItemPathComponentBounds();
   });
 
   // 26. Constants chain consistency (via config properties)

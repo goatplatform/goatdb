@@ -9,6 +9,18 @@ import {
   itemPathNormalize,
 } from '../db/path.ts';
 
+export function assertItemPathComponentBounds(): void {
+  const cases: Array<[string, boolean]> = [
+    ['/sys/' + 'a'.repeat(39) + '/item1', true],
+    ['/sys/' + 'a'.repeat(40) + '/item1', false],
+    ['/sys/repo1/' + 'a'.repeat(39), true],
+    ['/sys/repo1/' + 'a'.repeat(40), false],
+  ];
+  for (const [path, expected] of cases) {
+    assertEquals(itemPathIsValid(path), expected);
+  }
+}
+
 export default function setup(): void {
   TEST('ItemPath', 'itemPath function', (ctx) => {
     // Test basic path creation
@@ -96,22 +108,7 @@ export default function setup(): void {
     assertEquals(itemPathIsValid(''), false); // empty path
     assertEquals(itemPathIsValid('/sys/repo 1/item1'), false); // space
 
-    // Test 39-byte component length limit
-    assertEquals(
-      itemPathIsValid('/sys/' + 'a'.repeat(39) + '/item1'),
-      true,
-    ); // exactly 39
-    assertEquals(
-      itemPathIsValid('/sys/' + 'a'.repeat(40) + '/item1'),
-      false,
-    ); // 40 chars rejected
-    assertEquals(
-      itemPathIsValid('/sys/repo1/' + 'a'.repeat(39)),
-      true,
-    ); // item at limit
-    assertEquals(
-      itemPathIsValid('/sys/repo1/' + 'a'.repeat(40)),
-      false,
-    ); // item over limit
+    // Test the 39-byte component length limit for repos and items.
+    assertItemPathComponentBounds();
   });
 }
