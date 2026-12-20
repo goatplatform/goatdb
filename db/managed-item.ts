@@ -15,20 +15,28 @@ import { assert } from '../base/error.ts';
 import { log } from '../logging/log.ts';
 import { ScratchPool } from '../base/scratch-pool.ts';
 
+const MAX_COMMIT_QUEUE_DEPTH = 32;
+
 /**
  * A high-level interface for reading, writing, and synchronizing a single item
  * in GoatDB. Manages the item's state, schema validation, and version history.
+ *
+ * Emits:
+ * - `'change'`: When the item's fields or metadata change.
+ * - `'LoadingFinished'`: When initial loading completes successfully.
+ * - `'CommitFailed'`: When a commit fails or exceeds the commit queue depth limit.
  *
  * @template S The schema type for this item
  * @template US User schema type for the database
  * @group Items
  */
 export class ManagedItem<S extends Schema = Schema, US extends Schema = Schema>
-  extends Emitter<'change' | 'LoadingFinished'> {
+  extends Emitter<'change' | 'LoadingFinished' | 'CommitFailed'> {
   private readonly _commitDelayTimer: Timer;
   private _head?: Commit;
   private _item!: Item<S>;
   private _commitPromise?: Promise<void>;
+  private _commitQueueDepth: number = 0;
   private _age: number = 0;
   private _commitInProgress: boolean = false;
   // True when local edits have not yet been persisted. Cleared only after a
@@ -37,6 +45,7 @@ export class ManagedItem<S extends Schema = Schema, US extends Schema = Schema>
   private _dirty: boolean = false;
   private _ready: boolean = false;
   private _readyPromiseResolve?: () => void;
+  private _readyPromiseReject?: (reason?: unknown) => void;
   private _readyPromise?: Promise<void>;
   // deno-lint-ignore no-explicit-any
   private readonly _scratchPool = new ScratchPool<Mutation<any>>(
@@ -57,8 +66,9 @@ export class ManagedItem<S extends Schema = Schema, US extends Schema = Schema>
         });
       });
     });
-    this._readyPromise = new Promise<void>((resolve) => {
+    this._readyPromise = new Promise<void>((resolve, reject) => {
       this._readyPromiseResolve = resolve;
+      this._readyPromiseReject = reject;
     });
     const repo = db.repository(itemPathGetRepoId(path));
     this._item = Item.nullItem(db.registry);
@@ -323,8 +333,18 @@ export class ManagedItem<S extends Schema = Schema, US extends Schema = Schema>
     // Always flush any scheduled commit and run now
     this._commitDelayTimer.unschedule();
     if (this._commitPromise) {
+      if (this._commitQueueDepth >= MAX_COMMIT_QUEUE_DEPTH) {
+        const err = new Error(
+          `Commit queue depth limit (${MAX_COMMIT_QUEUE_DEPTH}) exceeded for ${this.path}`,
+        );
+        this.emit('CommitFailed', err);
+        return Promise.reject(err);
+      }
       // Wait for the existing commit to finish, then try again if needed
-      return this._commitPromise.then(() => this.commit());
+      ++this._commitQueueDepth;
+      return this._commitPromise.then(() => this.commit()).finally(() => {
+        --this._commitQueueDepth;
+      });
     }
     const p = this._commitImpl().finally(() => {
       if (this._commitPromise === p) {
@@ -454,6 +474,9 @@ export class ManagedItem<S extends Schema = Schema, US extends Schema = Schema>
       } finally {
         _lease.dispose();
       }
+    } catch (err) {
+      this.emit('CommitFailed', err);
+      throw err;
     } finally {
       this._commitInProgress = false;
     }
@@ -491,7 +514,22 @@ export class ManagedItem<S extends Schema = Schema, US extends Schema = Schema>
    * item from the repository.
    */
   private async loadRepoAndDoc(): Promise<void> {
-    this.loadInitialDoc(await this.db.open(itemPathGetRepoId(this.path)));
+    try {
+      this.loadInitialDoc(await this.db.open(itemPathGetRepoId(this.path)));
+    } catch (err) {
+      const reject = this._readyPromiseReject;
+      this._readyPromiseResolve = undefined;
+      this._readyPromiseReject = undefined;
+      // Mark the stored promise handled so fire-and-forget item creation does
+      // not trigger an unhandled rejection, while waiters still observe it.
+      this._readyPromise?.catch(() => {});
+      reject?.(err);
+      log({
+        severity: 'ERROR',
+        error: 'StorageError',
+        message: `Failed to load item ${this.path}: ${err}`,
+      });
+    }
   }
 
   /**
@@ -536,6 +574,7 @@ export class ManagedItem<S extends Schema = Schema, US extends Schema = Schema>
     this._readyPromiseResolve?.();
     this._readyPromise = undefined;
     this._readyPromiseResolve = undefined;
+    this._readyPromiseReject = undefined;
     this.emit('LoadingFinished');
   }
 }
